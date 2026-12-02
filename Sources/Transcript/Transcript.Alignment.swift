@@ -144,3 +144,19 @@ extension Transcript.Alignment {
         return steps.reversed()
     }
 }
+
+extension Transcript.Alignment {
+    /// The words of the script that this alignment heard and `other`, an alignment of the same script, heard
+    /// worse: not at all, or only as a slip where this one heard them exactly. Each is this alignment's word, so
+    /// its span says when it was said here. Where the two scripts differ in length, the words both hold are
+    /// compared.
+    ///
+    /// Set a voice alone against the same voice in a mix, and these are the words the mix drowns.
+    public func lost(in other: Self) -> [Transcript.Alignment.Word] {
+        zip(words, other.words).compactMap { clear, mixed in
+            guard let heard = clear.heard else { return nil }
+            guard let again = mixed.heard else { return clear }
+            return heard.exact && !again.exact ? clear : nil
+        }
+    }
+}

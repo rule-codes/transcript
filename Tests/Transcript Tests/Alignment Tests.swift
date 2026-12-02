@@ -38,6 +38,15 @@ import Transcript
         #expect(alignment.words.allSatisfy { $0.heard?.exact == true })
     }
 
+    @Test func `words a second hearing drops or slips on are lost in it, and no others`() {
+        let script = Transcript.Script("de oude molen draaide langzaam")
+        let clear = Transcript.Alignment(script, to: Self.spoken("de oude molen draaide langzaam"))
+        let mixed = Transcript.Alignment(script, to: Self.spoken("de molens draaide langzaam"))
+        #expect(clear.lost(in: mixed).map(\.script.text) == ["oude", "molen"])
+        #expect(clear.lost(in: clear).isEmpty)
+        #expect(mixed.lost(in: clear).isEmpty)
+    }
+
     @Test func `a slip is heard but not exact`() {
         let alignment = Transcript.Alignment(.init("de molen draaide"), to: Self.spoken("de molens draaide"))
         #expect(alignment.words[1].heard?.exact == false)

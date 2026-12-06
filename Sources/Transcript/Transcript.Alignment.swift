@@ -106,7 +106,7 @@ extension Transcript.Alignment {
         var cost = Array(repeating: Double.infinity, count: (s.count + 1) * width)
         var back = Array(repeating: Step(move: .extra, exact: false), count: (s.count + 1) * width)
         cost[0] = 0
-        (0..<cost.count).dropFirst().forEach { cell in
+        for cell in (0..<cost.count).dropFirst() {
             let i = cell / width
             let j = cell % width
             var best = Double.infinity

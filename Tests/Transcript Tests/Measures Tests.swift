@@ -4,7 +4,6 @@ import Transcript
 @Suite struct `Measures Tests` {
     @Test func `pace is words over the span`() throws {
         let transcript = `Alignment Tests`.spoken("een twee drie | vier vijf zes")
-        // Three thirds, a second of silence, three thirds: three seconds for six words.
         #expect(transcript.span == .zero..<Rational(3))
         #expect(transcript.pace == (try Rate(2)))
     }

@@ -1,15 +1,9 @@
 public import Ordinal
 
 extension Transcript {
-    /// A known text that is to be spoken, as words in paragraphs and lines.
-    ///
-    /// A paragraph ends at a line with nothing but whitespace on it, and a word is a run of characters between
-    /// whitespace. A word with no letters or digits, such as a lone dash, is not a word of the script.
-    public struct Script: Hashable, Sendable {
-        /// The words, in the order of the text.
+    @frozen public struct Script: Hashable, Sendable {
         public var words: [Transcript.Script.Word]
 
-        /// The script of a text.
         public init(_ text: Swift.String) {
             var words: [Transcript.Script.Word] = []
             var paragraph: UInt = 0
@@ -37,7 +31,6 @@ extension Transcript {
 }
 
 extension Transcript.Script {
-    /// The paragraphs that hold a word, in order.
     public var paragraphs: [Ordinal] {
         Swift.Set(words.map(\.paragraph)).sorted()
     }

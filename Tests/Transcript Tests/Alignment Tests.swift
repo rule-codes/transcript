@@ -2,8 +2,6 @@ import Testing
 import Transcript
 
 @Suite struct `Alignment Tests` {
-    /// A transcript of words a third of a second each, one after the other from 0, with a gap after any word
-    /// followed by `|`.
     static let third: Rational = {
         do throws(Rational.Error) { return try Rational(numerator: 1, denominator: 3) } catch { preconditionFailure("1/3 is a fraction") }
     }()
@@ -85,7 +83,6 @@ import Transcript
         #expect(over?.span.lowerBound == third * 2)
         #expect(over?.span.upperBound == het?.span.lowerBound)
         #expect(het?.span.upperBound == third * 3)
-        // "over" has four of the seven letters.
         #expect(over.map { $0.span.upperBound - $0.span.lowerBound } == third * (try Rational(numerator: 4, denominator: 7)))
     }
 

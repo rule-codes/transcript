@@ -11,7 +11,13 @@ public import Rational
 
 extension Transcript {
     public var span: Range<Rational>? {
-        guard let start = words.map(\.span.lowerBound).min(), let end = words.map(\.span.upperBound).max() else { return nil }
+        guard let first = words.first else { return nil }
+        var start = first.span.lowerBound
+        var end = first.span.upperBound
+        for word in words.dropFirst() {
+            if word.span.lowerBound < start { start = word.span.lowerBound }
+            if word.span.upperBound > end { end = word.span.upperBound }
+        }
         return start..<end
     }
 

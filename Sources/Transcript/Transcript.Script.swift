@@ -43,8 +43,8 @@ extension Transcript {
 extension Transcript.Script {
     public var paragraphs: [Ordinal] {
         var paragraphs: [Ordinal] = []
-        for paragraph in words.map(\.paragraph).sorted() where paragraphs.last != paragraph {
-            paragraphs.append(paragraph)
+        for word in words where paragraphs.last != word.paragraph {
+            paragraphs.append(word.paragraph)
         }
         return paragraphs
     }

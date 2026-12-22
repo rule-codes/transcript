@@ -1,7 +1,7 @@
 public import Ordinal
 
 extension Transcript {
-    @frozen public struct Script: Hashable, Sendable {
+    @frozen public struct Script: Hashable {
         public var words: [Transcript.Script.Word]
 
         public init(_ text: Swift.String) {

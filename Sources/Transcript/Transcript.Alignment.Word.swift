@@ -1,5 +1,5 @@
 extension Transcript.Alignment {
-    @frozen public struct Word: Hashable, Sendable {
+    @frozen public struct Word: Hashable {
         public var script: Transcript.Script.Word
         public var heard: Transcript.Alignment.Heard?
         var spoken: [Int]

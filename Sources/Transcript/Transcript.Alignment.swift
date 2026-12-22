@@ -2,7 +2,7 @@ import Ordinal
 import Rational
 
 extension Transcript {
-    @frozen public struct Alignment: Hashable, Sendable {
+    @frozen public struct Alignment: Hashable {
         public var words: [Transcript.Alignment.Word]
         public var extras: [Transcript.Alignment.Extra]
         public var transcript: Transcript
@@ -113,7 +113,7 @@ extension Transcript.Alignment {
             back[cell] = choice
         }
         var steps: [Step] = []
-        var cell = cost.indices.last ?? 0
+        var cell = cost.endIndex - 1
         while cell > 0 {
             let step = back[cell]
             steps.append(step)

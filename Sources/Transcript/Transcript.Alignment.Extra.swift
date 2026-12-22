@@ -1,7 +1,7 @@
 public import Ordinal
 
 extension Transcript.Alignment {
-    @frozen public struct Extra: Hashable, Sendable {
+    @frozen public struct Extra: Hashable {
         public var word: Transcript.Word
         public var after: Ordinal?
         var spoken: Int

@@ -1,7 +1,7 @@
 public import Rate
 public import Rational
 
-@frozen public struct Transcript: Hashable, Sendable {
+@frozen public struct Transcript: Hashable {
     public var words: [Transcript.Word]
 
     public init(_ words: [Transcript.Word]) {

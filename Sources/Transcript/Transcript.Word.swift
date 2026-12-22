@@ -2,7 +2,7 @@ public import Interval
 public import Rational
 
 extension Transcript {
-    @frozen public struct Word: Hashable, Sendable {
+    @frozen public struct Word: Hashable {
         public var text: Swift.String
         public var span: Range<Rational>
         public var confidence: Interval.Unit<Double>?

@@ -46,7 +46,7 @@ extension Transcript {
 
 extension Transcript {
     static func key(of text: Swift.String) -> Swift.String {
-        Swift.String(text.lowercased().map { Transcript.plain[$0] ?? $0 }.filter { $0.isLetter || $0.isNumber })
+        Swift.String(text.lowercased().lazy.map { Transcript.plain[$0] ?? $0 }.filter { $0.isLetter || $0.isNumber })
     }
 
     static let plain: [Character: Character] = {
@@ -61,18 +61,19 @@ extension Transcript {
     }()
 
     static func likeness(_ a: Swift.String, _ b: Swift.String) -> Double {
-        let a = Array(a)
-        let b = Array(b)
-        let longer = max(a.count, b.count)
+        let width = b.count
+        let longer = max(a.count, width)
         guard longer > 0 else { return 1 }
-        var previous = Array(0...b.count)
-        for i in a.indices {
-            var current = [i + 1]
-            for j in b.indices {
-                current.append(min(previous[j] + (a[i] == b[j] ? 0 : 1), previous[j + 1] + 1, current[j] + 1))
+        var row = Array(0...width)
+        for (i, first) in a.enumerated() {
+            var diagonal = row[0]
+            row[0] = i + 1
+            for (j, second) in b.enumerated() {
+                let above = row[j + 1]
+                row[j + 1] = min(diagonal + (first == second ? 0 : 1), above + 1, row[j] + 1)
+                diagonal = above
             }
-            previous = current
         }
-        return 1 - Double(previous[b.count]) / Double(longer)
+        return 1 - Double(row[width]) / Double(longer)
     }
 }

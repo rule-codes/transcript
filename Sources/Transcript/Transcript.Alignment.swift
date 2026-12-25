@@ -12,30 +12,31 @@ extension Transcript {
             var extras: [Transcript.Alignment.Extra] = []
             var i = 0
             var j = 0
+            words.reserveCapacity(script.words.count)
             for step in Transcript.Alignment.path(script.words.map(\.key), transcript.words.map { Transcript.key(of: $0.text) }) {
                 switch step.move {
                 case .both:
                     let heard = transcript.words[j]
-                    words.append(.init(script.words[i], heard: .init(words: [heard], span: heard.span, exact: step.exact), spoken: [j]))
+                    words.append(.init(script.words[i], heard: .init(words: [heard], span: heard.span, exact: step.exact), spoken: j..<j + 1))
 
                 case .missing:
-                    words.append(.init(script.words[i], heard: nil, spoken: []))
+                    words.append(.init(script.words[i], heard: nil, spoken: 0..<0))
 
                 case .extra:
                     extras.append(.init(transcript.words[j], after: words.indices.last.map { Ordinal(UInt($0)) }, spoken: j))
 
                 case .joined:
-                    let heard = transcript.words[j]
+                    let heard = [transcript.words[j]]
                     let first = script.words[i]
                     let second = script.words[i + 1]
-                    let middle = Transcript.Alignment.divide(heard.span, first.key.count, second.key.count)
-                    words.append(.init(first, heard: .init(words: [heard], span: heard.span.lowerBound..<middle, exact: step.exact), spoken: [j]))
-                    words.append(.init(second, heard: .init(words: [heard], span: middle..<heard.span.upperBound, exact: step.exact), spoken: [j]))
+                    let middle = Transcript.Alignment.divide(heard[0].span, first.key.count, second.key.count)
+                    words.append(.init(first, heard: .init(words: heard, span: heard[0].span.lowerBound..<middle, exact: step.exact), spoken: j..<j + 1))
+                    words.append(.init(second, heard: .init(words: heard, span: middle..<heard[0].span.upperBound, exact: step.exact), spoken: j..<j + 1))
 
                 case .split:
                     let heard = [transcript.words[j], transcript.words[j + 1]]
                     let span = min(heard[0].span.lowerBound, heard[1].span.lowerBound)..<max(heard[0].span.upperBound, heard[1].span.upperBound)
-                    words.append(.init(script.words[i], heard: .init(words: heard, span: span, exact: step.exact), spoken: [j, j + 1]))
+                    words.append(.init(script.words[i], heard: .init(words: heard, span: span, exact: step.exact), spoken: j..<j + 2))
                 }
                 i += step.move.script
                 j += step.move.spoken
@@ -113,13 +114,15 @@ extension Transcript.Alignment {
             back[cell] = choice
         }
         var steps: [Step] = []
+        steps.reserveCapacity(s.count + t.count)
         var cell = cost.endIndex - 1
         while cell > 0 {
             let step = back[cell]
             steps.append(step)
             cell -= step.move.script * width + step.move.spoken
         }
-        return steps.reversed()
+        steps.reverse()
+        return steps
     }
 }
 

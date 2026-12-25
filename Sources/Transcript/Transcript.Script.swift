@@ -43,9 +43,12 @@ extension Transcript {
 extension Transcript.Script {
     public var paragraphs: [Ordinal] {
         var paragraphs: [Ordinal] = []
+        paragraphs.reserveCapacity(words.count)
+        var ascending = true
         for word in words where paragraphs.last != word.paragraph {
+            if let last = paragraphs.last, word.paragraph < last { ascending = false }
             paragraphs.append(word.paragraph)
         }
-        return paragraphs
+        return ascending ? paragraphs : Set(paragraphs).sorted()
     }
 }

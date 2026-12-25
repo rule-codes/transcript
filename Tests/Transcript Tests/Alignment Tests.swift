@@ -129,4 +129,11 @@ import Transcript
         #expect(alignment.transcript(ofParagraph: 0).words.map(\.text) == ["een", "twee", "eh"])
         #expect(alignment.transcript(ofParagraph: 1).words.map(\.text) == ["drie", "vier"])
     }
+
+    @Test func `paragraphs are given once and in order for words in any order`() {
+        var script = Transcript.Script("a\n\nb\n\nc")
+        let words = script.words
+        script.words = [words[1], words[0], words[2], words[0]]
+        #expect(script.paragraphs == [0, 1, 2])
+    }
 }

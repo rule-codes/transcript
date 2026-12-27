@@ -3,43 +3,36 @@ import Rational
 
 extension Transcript {
     @frozen public struct Alignment: Hashable {
-        public var words: [Transcript.Alignment.Word]
-        public var extras: [Transcript.Alignment.Extra]
-        public var transcript: Transcript
+        public private(set) var words: [Transcript.Alignment.Word]
+        public private(set) var extras: [Transcript.Alignment.Extra]
+        public private(set) var transcript: Transcript
 
         public init(_ script: Transcript.Script, to transcript: Transcript) {
             var words: [Transcript.Alignment.Word] = []
             var extras: [Transcript.Alignment.Extra] = []
-            var i = 0
-            var j = 0
+            var unread = script.words[...]
+            var unheard = transcript.words[...]
             words.reserveCapacity(script.words.count)
             for step in Transcript.Alignment.path(script.words.map(\.key), transcript.words.map { Transcript.key(of: $0.text) }) {
-                switch step.move {
-                case .both:
-                    let heard = transcript.words[j]
-                    words.append(.init(script.words[i], heard: .init(words: [heard], span: heard.span, exact: step.exact), spoken: j..<j + 1))
-
-                case .missing:
-                    words.append(.init(script.words[i], heard: nil, spoken: 0..<0))
-
-                case .extra:
-                    extras.append(.init(transcript.words[j], after: words.indices.last.map { Ordinal(UInt($0)) }, spoken: j))
-
-                case .joined:
-                    let heard = [transcript.words[j]]
-                    let first = script.words[i]
-                    let second = script.words[i + 1]
-                    let middle = Transcript.Alignment.divide(heard[0].span, first.key.count, second.key.count)
-                    words.append(.init(first, heard: .init(words: heard, span: heard[0].span.lowerBound..<middle, exact: step.exact), spoken: j..<j + 1))
-                    words.append(.init(second, heard: .init(words: heard, span: middle..<heard[0].span.upperBound, exact: step.exact), spoken: j..<j + 1))
-
-                case .split:
-                    let heard = [transcript.words[j], transcript.words[j + 1]]
-                    let span = min(heard[0].span.lowerBound, heard[1].span.lowerBound)..<max(heard[0].span.upperBound, heard[1].span.upperBound)
-                    words.append(.init(script.words[i], heard: .init(words: heard, span: span, exact: step.exact), spoken: j..<j + 2))
+                let read = unread.prefix(Int(step.move.script))
+                let spoken = unheard.prefix(Int(step.move.spoken))
+                unread = unread.dropFirst(Int(step.move.script))
+                unheard = unheard.dropFirst(Int(step.move.spoken))
+                if read.isEmpty {
+                    let after = words.indices.last.map { Ordinal(UInt(bitPattern: $0)) }
+                    let paragraph = words.last?.script.paragraph
+                    extras.append(contentsOf: zip(spoken.indices, spoken).map { .init($1, after: after, paragraph: paragraph, spoken: $0) })
+                    continue
                 }
-                i += step.move.script
-                j += step.move.spoken
+                let heard = Transcript(Array(spoken))
+                guard let span = heard.span else {
+                    words.append(contentsOf: read.map { .init($0, heard: nil, spoken: 0..<0) })
+                    continue
+                }
+                let parts = step.move == .joined ? Transcript.Alignment.divide(span, by: read.map { Rational($0.key.count) }) : [span]
+                for (word, part) in zip(read, parts) {
+                    words.append(.init(word, heard: .init(words: heard.words, span: part, exact: step.exact), spoken: spoken.indices))
+                }
             }
             self.words = words
             self.extras = extras
@@ -54,15 +47,15 @@ extension Transcript.Alignment {
     }
 
     public func transcript(ofParagraph paragraph: Ordinal) -> Transcript {
-        var indices = Set<Int>()
+        var spoken: [(position: Int, word: Transcript.Word)] = []
+        spoken.reserveCapacity(words.count { $0.script.paragraph == paragraph } + extras.count { $0.paragraph == paragraph })
         for word in words where word.script.paragraph == paragraph {
-            indices.formUnion(word.spoken)
+            guard let heard = word.heard else { continue }
+            for (position, heard) in zip(word.spoken, heard.words) where spoken.last?.position != position { spoken.append((position, heard)) }
         }
-        for extra in extras {
-            guard let after = extra.after, words[after].script.paragraph == paragraph else { continue }
-            indices.insert(extra.spoken)
-        }
-        return Transcript(indices.sorted().map { transcript.words[$0] })
+        for extra in extras where extra.paragraph == paragraph { spoken.append((extra.spoken, extra.word)) }
+        spoken.sort { $0.position < $1.position }
+        return Transcript(spoken.map(\.word))
     }
 }
 
@@ -70,56 +63,69 @@ extension Transcript.Alignment {
     static let gap = 1.0
     static let joining = 0.8
 
-    static func divide(_ span: Range<Rational>, _ first: Int, _ second: Int) -> Rational {
+    static func divide(_ span: Range<Rational>, by letters: [Rational]) -> [Range<Rational>] {
         let share: Rational
         do throws(Rational.Error) {
-            share = try Rational(numerator: first, denominator: first + second)
+            share = try letters.prefix(1).reduce(.zero, +).divided(by: letters.reduce(.zero, +))
         } catch {
             share = .half
         }
-        return span.lowerBound + (span.upperBound - span.lowerBound) * share
+        let middle = span.lowerBound + (span.upperBound - span.lowerBound) * share
+        return [Transcript.range(from: span.lowerBound, to: middle), Transcript.range(from: middle, to: span.upperBound)]
     }
 
     static func path(_ s: [Swift.String], _ t: [Swift.String]) -> [Transcript.Alignment.Step] {
-        let width = t.count + 1
-        var cost = Array(repeating: Double.infinity, count: (s.count + 1) * width)
-        var back = Array(repeating: Step(move: .extra, exact: false), count: (s.count + 1) * width)
-        cost[0] = 0
-        for cell in (0..<cost.count).dropFirst() {
-            let i = cell / width
-            let j = cell % width
-            var best = Double.infinity
-            var choice = Step(move: .extra, exact: false)
-            func consider(_ candidate: Double, _ step: Step) {
-                if candidate < best {
-                    best = candidate
-                    choice = step
+        var cells = Array(repeating: Step(move: .extra, exact: false), count: t.count)
+        var line = zip(t, 1...).map { (heard: $0, above: gap * Double($1), higher: Double.infinity) }
+        var start = (above: 0.0, higher: Double.infinity)
+        var before: Swift.String?
+        for word in s {
+            let joined = before.map { $0 + word }
+            var diagonal = start
+            var skipped = Double.infinity
+            var left = start.above + gap
+            var earlier: Swift.String?
+            cells.append(Step(move: .missing, exact: false))
+            start = (left, start.above)
+            for column in line.indices {
+                let up = line[column]
+                let heard = up.heard
+                var best = Double.infinity
+                var choice = Step(move: .extra, exact: false)
+                func consider(_ candidate: Double, _ step: Step) {
+                    if candidate < best {
+                        best = candidate
+                        choice = step
+                    }
                 }
+                let likeness = Transcript.likeness(word, heard)
+                if likeness > 0.5 { consider(diagonal.above + 1 - likeness, Step(move: .both, exact: likeness == 1)) }
+                if let joined {
+                    let likeness = Transcript.likeness(joined, heard)
+                    if likeness > 0.9 { consider(diagonal.higher + joining + 1 - likeness, Step(move: .joined, exact: likeness == 1)) }
+                }
+                if let earlier {
+                    let likeness = Transcript.likeness(word, earlier + heard)
+                    if likeness > 0.9 { consider(skipped + joining + 1 - likeness, Step(move: .split, exact: likeness == 1)) }
+                }
+                consider(up.above + gap, Step(move: .missing, exact: false))
+                consider(left + gap, Step(move: .extra, exact: false))
+                cells.append(choice)
+                line[column] = (heard, best, up.above)
+                skipped = diagonal.above
+                diagonal = (up.above, up.higher)
+                left = best
+                earlier = heard
             }
-            if i > 0, j > 0 {
-                let likeness = Transcript.likeness(s[i - 1], t[j - 1])
-                if likeness > 0.5 { consider(cost[cell - width - 1] + 1 - likeness, Step(move: .both, exact: likeness == 1)) }
-            }
-            if i > 1, j > 0 {
-                let likeness = Transcript.likeness(s[i - 2] + s[i - 1], t[j - 1])
-                if likeness > 0.9 { consider(cost[cell - 2 * width - 1] + joining + 1 - likeness, Step(move: .joined, exact: likeness == 1)) }
-            }
-            if i > 0, j > 1 {
-                let likeness = Transcript.likeness(s[i - 1], t[j - 2] + t[j - 1])
-                if likeness > 0.9 { consider(cost[cell - width - 2] + joining + 1 - likeness, Step(move: .split, exact: likeness == 1)) }
-            }
-            if i > 0 { consider(cost[cell - width] + gap, Step(move: .missing, exact: false)) }
-            if j > 0 { consider(cost[cell - 1] + gap, Step(move: .extra, exact: false)) }
-            cost[cell] = best
-            back[cell] = choice
+            before = word
         }
         var steps: [Step] = []
         steps.reserveCapacity(s.count + t.count)
-        var cell = cost.endIndex - 1
-        while cell > 0 {
-            let step = back[cell]
+        var rest = cells[...]
+        while let step = rest.last {
             steps.append(step)
-            cell -= step.move.script * width + step.move.spoken
+            rest = rest.dropLast(Int(step.move.spoken))
+            for _ in 0..<step.move.script { rest = rest.dropLast(t.count + 1) }
         }
         steps.reverse()
         return steps

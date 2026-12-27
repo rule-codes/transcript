@@ -18,29 +18,31 @@ extension Transcript {
             if word.span.lowerBound < start { start = word.span.lowerBound }
             if word.span.upperBound > end { end = word.span.upperBound }
         }
-        return start..<end
+        return Transcript.range(from: start, to: end)
     }
 
     public var pace: Rate? {
-        guard let span, span.upperBound > span.lowerBound else { return nil }
+        guard let span else { return nil }
+        do throws(Rate.Error) { return try Transcript.pace(of: words.count, over: span.upperBound - span.lowerBound) } catch { return nil }
+    }
+
+    static func pace(of count: Int, over seconds: Rational) throws(Rate.Error) -> Rate {
         let frequency: Rational
-        do throws(Rational.Error) {
-            frequency = try Rational(words.count).divided(by: span.upperBound - span.lowerBound)
-        } catch {
-            return nil
-        }
-        do throws(Rate.Error) {
-            return try Rate(frequency)
-        } catch {
-            return nil
-        }
+        do throws(Rational.Error) { frequency = try Rational(count).divided(by: seconds) } catch { throw .nonpositive }
+        return try Rate(frequency)
     }
 
     public func pauses(longerThan least: Rational) -> [Range<Rational>] {
         zip(words, words.dropFirst()).compactMap { word, next in
-            let gap = word.span.upperBound..<max(word.span.upperBound, next.span.lowerBound)
+            let gap = Transcript.range(from: word.span.upperBound, to: next.span.lowerBound)
             return gap.upperBound - gap.lowerBound > least ? gap : nil
         }
+    }
+}
+
+extension Transcript {
+    static func range(from start: Rational, to end: Rational) -> Range<Rational> {
+        start < end ? start..<end : start..<start
     }
 }
 
@@ -64,16 +66,20 @@ extension Transcript {
         let width = b.count
         let longer = max(a.count, width)
         guard longer > 0 else { return 1 }
-        var row = Array(0...width)
-        for (i, first) in a.enumerated() {
-            var diagonal = row[0]
-            row[0] = i + 1
-            for (j, second) in b.enumerated() {
-                let above = row[j + 1]
-                row[j + 1] = min(diagonal + (first == second ? 0 : 1), above + 1, row[j] + 1)
+        var row = zip(b, 1...).map { (letter: $0, distance: Double($1)) }
+        var start = 0.0
+        var distance = Double(width)
+        for first in a {
+            var diagonal = start
+            start += 1
+            distance = start
+            for column in row.indices {
+                let (second, above) = row[column]
+                distance = min(diagonal + (first == second ? 0 : 1), above + 1, distance + 1)
+                row[column].distance = distance
                 diagonal = above
             }
         }
-        return 1 - Double(row[width]) / Double(longer)
+        return 1 - distance / Double(longer)
     }
 }

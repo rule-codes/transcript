@@ -136,4 +136,31 @@ import Transcript
         script.words = [words[1], words[0], words[2], words[0]]
         #expect(script.paragraphs == [0, 1, 2])
     }
+
+    @Test func `paragraphs are given in order for words that only go back`() {
+        var script = Transcript.Script("a\n\nb\n\nc")
+        script.words.reverse()
+        #expect(script.paragraphs == [0, 1, 2])
+    }
+
+    @Test func `two words heard as one are exact only when every letter is heard`() {
+        let script = Transcript.Script("de zonnebloem bladeren vielen")
+        let exact = Transcript.Alignment(script, to: Self.spoken("de zonnebloembladeren vielen"))
+        #expect(exact.words.map { $0.heard?.exact } == [true, true, true, true])
+        let slip = Transcript.Alignment(script, to: Self.spoken("de zonnebloembladere vielen"))
+        #expect(slip.words.map { $0.heard?.exact } == [true, false, false, true])
+        #expect(slip.words[1].heard?.words == slip.words[2].heard?.words)
+    }
+
+    @Test func `two words without letters heard as one share its time equally`() {
+        var script = Transcript.Script("")
+        script.words = [.init("–", paragraph: 0, line: 0), .init("–", paragraph: 0, line: 0)]
+        let alignment = Transcript.Alignment(script, to: Transcript([.init("–", over: .zero..<Rational(1))]))
+        #expect(alignment.words.map { $0.heard?.span } == [.zero ..< .half, .half..<Rational(1)])
+    }
+
+    @Test func `extras before the first word belong to no paragraph`() {
+        let alignment = Transcript.Alignment(.init("de oude brug kraakte"), to: Self.spoken("de oude | de oude brug kraakte"))
+        #expect(alignment.transcript(ofParagraph: 0).words == Array(alignment.transcript.words.dropFirst(2)))
+    }
 }

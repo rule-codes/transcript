@@ -1,0 +1,16 @@
+[
+  {
+    "place": "Sources/Transcript/Transcript.Script.swift take index",
+    "digest": "fc663c35a9d7efee-2777cea5835af246",
+    "claim": "safe",
+    "reason": "The index is in bounds. `end` is what `whole.firstIndex` found in the same `whole`, or else `whole.endIndex`, both set one line above in `take(from:while:)`, and `whole` is a constant that nothing changes after that. So `whole[end...]` runs from an index of `whole` or its end to its end.",
+    "writer": 10061
+  },
+  {
+    "place": "Sources/Transcript/Transcript.Script.swift take index",
+    "digest": "67dbeb87b4ae3ac9-2777cea5835af246",
+    "claim": "safe",
+    "reason": "The index is in bounds. `end` is what `whole.firstIndex` found in the same `whole`, or else `whole.endIndex`, both set one line above in `take(from:while:)`, and `whole` is a constant that nothing changes after that. So `whole[..<end]` runs from the start of `whole` to an index of it or its end.",
+    "writer": 10061
+  }
+]

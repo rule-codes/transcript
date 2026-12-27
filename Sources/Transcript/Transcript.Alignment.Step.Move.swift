@@ -9,7 +9,7 @@ extension Transcript.Alignment.Step {
 }
 
 extension Transcript.Alignment.Step.Move {
-    var script: Int {
+    var script: UInt8 {
         switch self {
         case .both, .split, .missing: 1
 
@@ -19,7 +19,7 @@ extension Transcript.Alignment.Step.Move {
         }
     }
 
-    var spoken: Int {
+    var spoken: UInt8 {
         switch self {
         case .both, .joined, .extra: 1
 

@@ -7,36 +7,40 @@ extension Transcript {
         public init(_ text: Swift.String) {
             var words: [Transcript.Script.Word] = []
             var paragraph: UInt = 0
-            var line: UInt = 0
-            var blank = true
-            var start = text.startIndex
-            while true {
-                let end = text[start...].firstIndex(of: "\n") ?? text.endIndex
-                let row = text[start..<end]
-                var spoken = false
-                var index = row.startIndex
-                while let first = row[index...].firstIndex(where: { !$0.isWhitespace }) {
-                    let last = row[first...].firstIndex(where: \.isWhitespace) ?? row.endIndex
-                    let token = row[first..<last]
-                    if token.contains(where: { $0.isLetter || $0.isNumber }) {
-                        words.append(Transcript.Script.Word(Swift.String(token), paragraph: Ordinal(paragraph), line: Ordinal(line)))
-                        spoken = true
+            var rest = text[...]
+            while !rest.isEmpty {
+                var line: UInt = 0
+                var ended = false
+                while !ended, !rest.isEmpty {
+                    var row = Transcript.Script.take(from: &rest) { $0 != "\n" }
+                    rest = rest.dropFirst()
+                    var blank = true
+                    var spoken = false
+                    while !row.isEmpty {
+                        row = row.drop(while: \.isWhitespace)
+                        let token = Transcript.Script.take(from: &row) { !$0.isWhitespace }
+                        if !token.isEmpty { blank = false }
+                        if token.contains(where: { $0.isLetter || $0.isNumber }) {
+                            words.append(Transcript.Script.Word(Swift.String(token), paragraph: Ordinal(paragraph), line: Ordinal(line)))
+                            spoken = true
+                        }
                     }
-                    index = last
+                    if spoken { line += 1 }
+                    ended = blank && line > 0
                 }
-                if spoken {
-                    line += 1
-                    blank = false
-                } else if row.allSatisfy(\.isWhitespace), !blank {
-                    paragraph += 1
-                    line = 0
-                    blank = true
-                }
-                guard end < text.endIndex else { break }
-                start = text.index(after: end)
+                paragraph += 1
             }
             self.words = words
         }
+    }
+}
+
+extension Transcript.Script {
+    static func take(from rest: inout Substring, while belongs: (Character) -> Bool) -> Substring {
+        let whole = rest
+        let end = whole.firstIndex { !belongs($0) } ?? whole.endIndex
+        rest = whole[end...]
+        return whole[..<end]
     }
 }
 

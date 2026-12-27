@@ -163,4 +163,10 @@ import Transcript
         let alignment = Transcript.Alignment(.init("de oude brug kraakte"), to: Self.spoken("de oude | de oude brug kraakte"))
         #expect(alignment.transcript(ofParagraph: 0).words == Array(alignment.transcript.words.dropFirst(2)))
     }
+
+    @Test func `a paragraph's transcript keeps the order heard, with a word added and a word left out`() {
+        let alignment = Transcript.Alignment(.init("een twee drie vier"), to: Self.spoken("een eh twee vier"))
+        #expect(alignment.missing.map(\.script.text) == ["drie"])
+        #expect(alignment.transcript(ofParagraph: 0) == alignment.transcript)
+    }
 }

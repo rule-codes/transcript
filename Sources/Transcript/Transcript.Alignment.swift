@@ -21,17 +21,19 @@ extension Transcript {
                 if read.isEmpty {
                     let after = words.indices.last.map { Ordinal(UInt(bitPattern: $0)) }
                     let paragraph = words.last?.script.paragraph
-                    extras.append(contentsOf: zip(spoken.indices, spoken).map { .init($1, after: after, paragraph: paragraph, spoken: $0) })
+                    extras.append(contentsOf: zip(spoken.indices, spoken).lazy.map { .init($1, after: after, paragraph: paragraph, spoken: $0) })
                     continue
                 }
                 let heard = Transcript(Array(spoken))
                 guard let span = heard.span else {
-                    words.append(contentsOf: read.map { .init($0, heard: nil, spoken: 0..<0) })
+                    words.append(contentsOf: read.lazy.map { .init($0, heard: nil, spoken: 0..<0) })
                     continue
                 }
-                let parts = step.move == .joined ? Transcript.Alignment.divide(span, by: read.map { Rational($0.key.count) }) : [span]
-                for (word, part) in zip(read, parts) {
+                let middle = step.move == .joined ? Transcript.Alignment.divide(span, over: read) : span.upperBound
+                var part = Transcript.range(from: span.lowerBound, to: middle)
+                for word in read {
                     words.append(.init(word, heard: .init(words: heard.words, span: part, exact: step.exact), spoken: spoken.indices))
+                    part = Transcript.range(from: middle, to: span.upperBound)
                 }
             }
             self.words = words
@@ -63,20 +65,24 @@ extension Transcript.Alignment {
     static let gap = 1.0
     static let joining = 0.8
 
-    static func divide(_ span: Range<Rational>, by letters: [Rational]) -> [Range<Rational>] {
+    static func divide(_ span: Range<Rational>, over words: ArraySlice<Transcript.Script.Word>) -> Rational {
         let share: Rational
         do throws(Rational.Error) {
-            share = try letters.prefix(1).reduce(.zero, +).divided(by: letters.reduce(.zero, +))
+            share = try letters(of: words.prefix(1)).divided(by: letters(of: words))
         } catch {
             share = .half
         }
-        let middle = span.lowerBound + (span.upperBound - span.lowerBound) * share
-        return [Transcript.range(from: span.lowerBound, to: middle), Transcript.range(from: middle, to: span.upperBound)]
+        return span.lowerBound + (span.upperBound - span.lowerBound) * share
+    }
+
+    static func letters(of words: ArraySlice<Transcript.Script.Word>) -> Rational {
+        words.reduce(.zero) { $0 + Rational($1.key.count) }
     }
 
     static func path(_ s: [Swift.String], _ t: [Swift.String]) -> [Transcript.Alignment.Step] {
         var cells = Array(repeating: Step(move: .extra, exact: false), count: t.count)
-        var line = zip(t, 1...).map { (heard: $0, above: gap * Double($1), higher: Double.infinity) }
+        var line = zip(t, t.indices).map { (heard: $0, above: gap * (Double($1) + 1), higher: Double.infinity) }
+        var row: [(letter: Character, distance: Double)] = []
         var start = (above: 0.0, higher: Double.infinity)
         var before: Swift.String?
         for word in s {
@@ -98,14 +104,14 @@ extension Transcript.Alignment {
                         choice = step
                     }
                 }
-                let likeness = Transcript.likeness(word, heard)
+                let likeness = Transcript.likeness(word, heard, in: &row)
                 if likeness > 0.5 { consider(diagonal.above + 1 - likeness, Step(move: .both, exact: likeness == 1)) }
                 if let joined {
-                    let likeness = Transcript.likeness(joined, heard)
+                    let likeness = Transcript.likeness(joined, heard, in: &row)
                     if likeness > 0.9 { consider(diagonal.higher + joining + 1 - likeness, Step(move: .joined, exact: likeness == 1)) }
                 }
                 if let earlier {
-                    let likeness = Transcript.likeness(word, earlier + heard)
+                    let likeness = Transcript.likeness(word, earlier + heard, in: &row)
                     if likeness > 0.9 { consider(skipped + joining + 1 - likeness, Step(move: .split, exact: likeness == 1)) }
                 }
                 consider(up.above + gap, Step(move: .missing, exact: false))

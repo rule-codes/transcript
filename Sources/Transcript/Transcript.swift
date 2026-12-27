@@ -62,11 +62,13 @@ extension Transcript {
         return table
     }()
 
-    static func likeness(_ a: Swift.String, _ b: Swift.String) -> Double {
+    static func likeness(_ a: Swift.String, _ b: Swift.String, in row: inout [(letter: Character, distance: Double)]) -> Double {
         let width = b.count
         let longer = max(a.count, width)
         guard longer > 0 else { return 1 }
-        var row = zip(b, 1...).map { (letter: $0, distance: Double($1)) }
+        row.removeAll(keepingCapacity: true)
+        row.reserveCapacity(width)
+        for letter in b { row.append((letter, Double(row.count) + 1)) }
         var start = 0.0
         var distance = Double(width)
         for first in a {

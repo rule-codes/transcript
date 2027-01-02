@@ -13,7 +13,7 @@ extension Transcript {
             var unread = script.words[...]
             var unheard = transcript.words[...]
             words.reserveCapacity(script.words.count)
-            for step in Transcript.Alignment.path(script.words.map(\.key), transcript.words.map { Transcript.key(of: $0.text) }) {
+            for step in Transcript.Alignment.path(script.words.map({ $0.key }), transcript.words.map { Transcript.key(of: $0.text) }) {
                 let read = unread.prefix(Int(step.move.script))
                 let spoken = unheard.prefix(Int(step.move.spoken))
                 unread = unread.dropFirst(Int(step.move.script))
@@ -57,7 +57,7 @@ extension Transcript.Alignment {
         }
         for extra in extras where extra.paragraph == paragraph { spoken.append((extra.spoken, extra.word)) }
         spoken.sort { $0.position < $1.position }
-        return Transcript(spoken.map(\.word))
+        return Transcript(spoken.map({ $0.word }))
     }
 }
 

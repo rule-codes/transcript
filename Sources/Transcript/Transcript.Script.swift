@@ -17,7 +17,7 @@ extension Transcript {
                     var blank = true
                     var spoken = false
                     while !row.isEmpty {
-                        row = row.drop(while: \.isWhitespace)
+                        row = row.drop(while: { $0.isWhitespace })
                         let token = Transcript.Script.take(from: &row) { !$0.isWhitespace }
                         if !token.isEmpty { blank = false }
                         if token.contains(where: { $0.isLetter || $0.isNumber }) {
